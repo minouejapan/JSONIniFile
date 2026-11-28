@@ -1,60 +1,78 @@
 (*
-  JSONãƒ‡ãƒ¼ã‚¿ã‚’TIniFilesã¨åŒæ§˜ã«æ°—è»½ã«æ‰±ã†ãŸã‚ã®ãƒ©ãƒƒãƒ‘ãƒ¼ã‚¯ãƒ©ã‚¹
-  Lazarus 3.6/FPC3.2.2ä»¥é™
+  JSONƒf[ƒ^‚ğTIniFiles‚Æ“¯—l‚É‹CŒy‚Éˆµ‚¤‚½‚ß‚Ì”ñƒrƒWƒ…ƒAƒ‹ƒRƒ“ƒ|[ƒlƒ“ƒg
+  Lazarus 3.6/FPC3.2.2ˆÈ~
 
-  1.00 2025/07/13 åˆç‰ˆ
+  1.10 2026/11/28 ƒ†[ƒU[ƒAƒJƒEƒ“ƒg–¼‚É“ú–{Œê‚ªŠÜ‚Ü‚ê‚Ä‚¢‚é‚Æİ’èƒtƒHƒ‹ƒ_‚Ì
+                  æ“¾‚É¸”s‚·‚é•s‹ï‡‚ğC³‚µ‚½
+  1.00 2025/07/13 ‰”Å
 
 *)
-unit JSONIni;
+unit jsonini;
 
-{$mode delphi}{$H+}{$M+}
+{$mode delphi}
+{$codepage utf8}
 
 interface
 
 uses
   Classes, SysUtils, Forms, dialogs, Windows, ShlObj, ActiveX, fpJSON, lazUTF8;
 
-type  TFolderKind = (APP_FOLDER, USER_FOLDER);
-      TJSONIni = class
-      private
-        FIniFolder,
-        FFileName,
-        FJText: string;
-        FJData: TJSONData;
-        FJObj: TJSONObject;
-        procedure JSONInit;
-        procedure SetIniFolder(Value: string);
-        procedure SetFileName(Value: string);
-      public
-        constructor Create; overload;
-   		  constructor Create(Value: string); overload;
-   		  Destructor Destroy;override;
-        procedure Update;
+type
+  TJDataPair = record
+    Item,
+    Value: string;
+  end;
+  TJDataPairs = array of TJDataPair;
 
-    		function ReadBool(const Section, Item: string; Default: boolean): boolean;
-    		procedure WriteBool(const Section, Item: string; Value: boolean);
-    		function ReadInt(const Section, Item: string; Default: integer): integer;
-    		procedure WriteInt(const Section, Item: string; Value: integer);
-    		function ReadStr(const Section, Item, Default: string): string;
-    		procedure WriteStr(const Section, Item, Value: string);
+  TJSONIni = class(TComponent)
+  private
+    FIniFolder, FFileName, FJText: string;
+    FJData: TJSONData;
+    FJObj: TJSONObject;
+    procedure JSONInit;
+    procedure SetIniFolder(Value: string);
+    procedure SetFileName(Value: string);
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure Update;
+    // TIniFiles€‹’
+    function ReadBool(const Section, Item: string; Default: boolean): boolean;
+    procedure WriteBool(const Section, Item: string; Value: boolean);
+    function ReadInt(const Section, Item: string; Default: integer): integer;
+    procedure WriteInt(const Section, Item: string; Value: integer);
+    function ReadStr(const Section, Item, Default: string): string;
+    procedure WriteStr(const Section, Item, Value: string);
+    function ReadFloat(const Section, Item: string; Default: extended): extended;
+    procedure WriteFloat(const Section, Item: string; Value: extended);
+    // JSONƒf[ƒ^ƒyƒA“Ç‚İ‚İE‘‚«‚İ
+    procedure ReadJSONPair(const section: string; var DataPair: TJDataPairs);
+    procedure WriteJSONPair(const section: string; const DataPair: TJDataPairs);
+    // ƒEƒBƒ“ƒhƒEˆÊ’uEƒTƒCƒY•Û‘¶E•œŒ³ŠÖ˜A
+    procedure ReadWinPos(const Section, Item: string; var Value: TForm);
+    procedure WriteWinPos(const Section, Item: string; Value: TForm);
+    procedure ReadWinSize(const Section, Item: string; var Value: TForm);
+    procedure WriteWinSize(const Section, Item: string; Value: TForm);
+    procedure ReadWin(const Section, Item: string; var Value: TForm);
+    procedure WriteWin(const Section, Item: string; Value: TForm);
+  published
+    property IniFolder: string read FIniFolder;
+    property FileName: string read FFileName write SetFileName;
+  end;
 
-    		function ReadFloat(const Section, Item: string; Default: Extended): Extended;
-    		procedure WriteFloat(const Section, Item:string; Value: Extended);
-
-    		procedure ReadWinPos(const Section, Item: string; var Value: TForm);
-    		procedure WriteWinPos(const Section, Item: string; Value: TForm);
-    		procedure ReadWinSize(const Section, Item: string; var Value: TForm);
-    		procedure WriteWinSize(const Section, Item: string; Value: TForm);
-    		procedure ReadWin(const Section, Item: string; var Value: TForm);
-    		procedure WriteWin(const Section, Item: string; Value: TForm);
-      published
-        property IniFolder: string read FIniFolder;
-    		property FileName: string read FFileName;
-      end;
+procedure Register;
 
 implementation
 
-// Windowsã®ç‰¹æ®Šãƒ•ã‚©ãƒ«ãƒ€ã‚’å–å¾—ã™ã‚‹
+{$R jsonini.res}
+
+procedure Register;
+begin
+  RegisterComponents('MyCompo',[TJSONIni]);
+end;
+
+
+// Windows‚Ì“ÁêƒtƒHƒ‹ƒ_‚ğæ“¾‚·‚é
 function GetSpecialFolder(const iFolder: DWORD): String;
 var
   IDL: PItemIDList;
@@ -65,40 +83,45 @@ begin
   SHGetSpecialFolderLocation(Application.Handle, iFolder, IDL);
   try
     sf := StringOfChar(#0, MAX_PATH);
-    r2 := SHGetPathFromIDList(IDL, PChar(sf));
+    r2 := SHGetPathFromIDListA(IDL, PChar(sf));
     if (IDL <> nil) and r2 then
     sf := Trim(sf);
   finally
     CoTaskMemFree(IDL);
   end;
-  GetSpecialFolder := sf;
+  Result := WinCPToUTF8(sf);
 end;
 
-// JSONObjectã‚’æº–å‚™ã™ã‚‹
+// JSONObject‚ğ€”õ‚·‚é
 procedure TJSONIni.JSONInit;
 var
   js: TStringList;
   fld, fnm, fpath: string;
   attr: integer;
 begin
-  // JSONãƒ•ã‚¡ã‚¤ãƒ«åã‚’æŒ‡å®šã›ãšã«Createã—ãŸå ´åˆã¯ãƒ•ã‚¡ã‚¤ãƒ«åã‚’æº–å‚™ã™ã‚‹
-  // å®Ÿè¡Œãƒ•ã‚¡ã‚¤ãƒ«ãŒã‚ã‚‹ãƒ•ã‚©ãƒ«ãƒ€ãŒæ›¸ãè¾¼ã¿å¯èƒ½ã§ã‚ã‚Œã°ãã®ãƒ•ã‚©ãƒ«ãƒ€ã‚’
-  // æ›¸ãè¾¼ã¿ä¸å¯(C:\Program Filesç­‰)ã§ã‚ã‚Œã°AppData\Roamingãƒ•ã‚©ãƒ«ãƒ€
-  // ã‚’ä½¿ç”¨ã™ã‚‹
+  // JSONƒtƒ@ƒCƒ‹–¼‚ğw’è‚¹‚¸‚ÉCreate‚µ‚½ê‡‚Íƒtƒ@ƒCƒ‹–¼‚ğ€”õ‚·‚é
+  // Àsƒtƒ@ƒCƒ‹‚ª‚ ‚éƒtƒHƒ‹ƒ_‚ª‘‚«‚İ‰Â”\‚Å‚ ‚ê‚Î‚»‚ÌƒtƒHƒ‹ƒ_‚ğ
+  // ‘‚«‚İ•s‰Â(C:\Program Files“™)‚Å‚ ‚ê‚ÎAppData\RoamingƒtƒHƒ‹ƒ_
+  // ‚ğg—p‚·‚é
   if FFileName = '' then
   begin
     fld := ExtractFileDir(Application.ExeName);
+    FIniFolder := fld;
     fnm := ChangeFileExt(ExtractFileName(Application.ExeName), '.json');
     attr := GetFileAttributes(PChar(fld));
-    if (attr and 1) = 1 then  // ãƒ•ã‚©ãƒ«ãƒ€ãŒReadOnlyã§ã‚ã‚Œã°APPDATAãƒ•ã‚©ãƒ«ãƒ€ã‚’å–å¾—ã™ã‚‹
+    if (attr and 1) = 1 then  // ƒtƒHƒ‹ƒ_‚ªReadOnly‚Å‚ ‚ê‚ÎAPPDATAƒtƒHƒ‹ƒ_‚ğæ“¾‚·‚é
       fld := GetSpecialFolder(CSIDL_APPDATA);
     if fld[UTF8Length(fld)] <> '\' then
       fld := fld + '\';
-    fpath := fld + fnm;
-  // JSONãƒ•ã‚¡ã‚¤ãƒ«ã‚’æŒ‡å®šã—ã¦Createã—ãŸ
+    fpath := fld + ChangeFileExt(ExtractFileName(Application.ExeName), '');
+    if not DirectoryExists(fpath) then
+      ForceDirectories(fpath);
+    fpath := fpath + '\' + fnm;
+  // JSONƒtƒ@ƒCƒ‹‚ğw’è‚µ‚ÄCreate‚µ‚½
   end else
     fpath := FFileName;
-  // JSONãƒ•ã‚¡ã‚¤ãƒ«ãŒå­˜åœ¨ã—ã¦ã„ã‚Œã°èª­ã¿è¾¼ã‚€
+  FFileName := fpath;
+  // JSONƒtƒ@ƒCƒ‹‚ª‘¶İ‚µ‚Ä‚¢‚ê‚Î“Ç‚İ‚Ş
   if FileExists(fpath) then
   begin
     js := TStringList.Create;
@@ -108,52 +131,32 @@ begin
     finally
       js.Free;
     end;
-  // JSONãƒ•ã‚¡ã‚¤ãƒ«ãŒãªã‘ã‚Œã°ãƒ«ãƒ¼ãƒˆãƒ‡ãƒ¼ã‚¿ã‚’æº–å‚™ã™ã‚‹
+  // JSONƒtƒ@ƒCƒ‹‚ª‚È‚¯‚ê‚Îƒ‹[ƒgƒf[ƒ^‚ğ€”õ‚·‚é
   end else begin
     FJText := '{'#13#10
            +  '    "JSONIni" : "' + fnm + '"'#13#10
            +  '}'#13#10;
   end;
-  // JSONObject/JSONDataã‚’æº–å‚™ã™ã‚‹
+  // JSONObject/JSONData‚ğ€”õ‚·‚é
   FJObj := TJSONObject(GetJSON(FJText));//TJSONObject.Create;
   FJData := FJObj;
-  SetIniFolder(fld);
-  SetFileName(fpath);
 end;
 
-// JSONãƒ•ã‚¡ã‚¤ãƒ«ã®æŒ‡å®šãŒãªã„å ´åˆã¯å®Ÿè¡Œãƒ•ã‚¡ã‚¤ãƒ«åã§JSONãƒ•ã‚¡ã‚¤ãƒ«ã‚’æº–å‚™ã™ã‚‹
-constructor TJSONIni.Create; overload;
+// JSONƒtƒ@ƒCƒ‹‚Ìw’è‚ª‚È‚¢ê‡‚ÍÀsƒtƒ@ƒCƒ‹–¼‚ÅJSONƒtƒ@ƒCƒ‹‚ğ€”õ‚·‚é
+constructor TJSONIni.Create(AOwner:TComponent);
 begin
-  inherited Create;
+  inherited Create(AOwner);
 
-  JSONInit;
+  SetFileName('');
 end;
 
-// JSONãƒ•ã‚¡ã‚¤ãƒ«ã‚’æŒ‡å®šã—ãŸå ´åˆ
-constructor TJSONIni.Create(Value: string); overload;
-begin
-  inherited Create;
-
-  if FileExists(Value) then
-  begin
-    SetIniFolder(ExtractFileDir(Value));
-    SetFileName(Value);
-    JSONInit;
-  end else begin
-    SetIniFolder('');
-    SetFileName('');
-  end;
-
-  JSONInit;
-end;
-
-// çµ‚äº†å‡¦ç†
+// I—¹ˆ—
 destructor TJSONIni.Destroy;
 begin
   Update;
 
-  // FJObjã¯FJDataã«ç´ã¥ã‘ã‚‰ã‚Œã¦ã„ã‚‹ã®ã§FJDataã‚’é–‹æ”¾ã™ã‚Œã°
-  // å‹•çš„ç”Ÿæˆã—ãŸFJObj.Objectsã¨å…±ã«è‡ªå‹•çš„ã«é–‹æ”¾ã•ã‚Œã‚‹æ¨¡æ§˜
+  // FJObj‚ÍFJData‚É•R‚Ã‚¯‚ç‚ê‚Ä‚¢‚é‚Ì‚ÅFJData‚ğŠJ•ú‚·‚ê‚Î
+  // “®“I¶¬‚µ‚½FJObj.Objects‚Æ‹¤‚É©“®“I‚ÉŠJ•ú‚³‚ê‚é–Í—l
   if Assigned(FJData) then
     FJData.Free;
 
@@ -168,16 +171,21 @@ end;
 procedure TJSONIni.SetFileName(Value: string);
 begin
   FFileName := Value;
+
+  JSONInit;
 end;
 
-// ç¾åœ¨ã®FJDataã‚’ãƒ•ã‚¡ã‚¤ãƒ«ã«æ›¸ãå‡ºã™
+// Œ»İ‚ÌFJData‚ğƒtƒ@ƒCƒ‹‚É‘‚«o‚·
 procedure TJSONIni.Update;
 var
   js: TStringList;
 begin
+  if not FIleExists(FFileName) then
+    Exit;
+
   js := TStringList.Create;
   try
-    // FormatJSONã§ã‚¤ãƒ³ãƒ‡ãƒ³ãƒˆæ•´å½¢ã•ã‚ŒãŸãƒ†ã‚­ã‚¹ãƒˆã‚’å–å¾—ã™ã‚‹
+    // FormatJSON‚ÅƒCƒ“ƒfƒ“ƒg®Œ`‚³‚ê‚½ƒeƒLƒXƒg‚ğæ“¾‚·‚é
     js.Text := FJData.FormatJSON;
     js.SaveToFile(FFileName, TEncoding.UTF8);
   finally
@@ -189,17 +197,17 @@ function TJSONIni.ReadBool(const Section, Item: string; Default: boolean): boole
 var
   v, r: string;
 begin
-  // True/Falseã‚’æ–‡å­—åˆ—ã§æ‰±ã†
+  // True/False‚ğ•¶š—ñ‚Åˆµ‚¤
   if Default then v := 'TRUE' else v := 'FALSE';
-  // SectonãŒãªã‘ã‚Œã°Sectionåã®ãƒãƒ¼ãƒ‰ã‚’è¿½åŠ ã™ã‚‹
+  // Secton‚ª‚È‚¯‚ê‚ÎSection–¼‚Ìƒm[ƒh‚ğ’Ç‰Á‚·‚é
   if FJObj.Find(Section) = nil then
     FJObj.Add(Section, TJSONObject.Create);
   try
-    // ItemãŒå­˜åœ¨ã—ã¦ã„ã‚Œã°ãã®å€¤ã‚’å–å¾—ã™ã‚‹
+    // Item‚ª‘¶İ‚µ‚Ä‚¢‚ê‚Î‚»‚Ì’l‚ğæ“¾‚·‚é
     r := FJObj.Objects[Section].Strings[Item];
     if r = 'TRUE' then Result := True else Result := False;
   except
-    // ItemãŒãªã„å ´åˆã¯ã‚¨ãƒ©ãƒ¼ã¨ãªã‚‹ãŸã‚æ–°ãŸã«Itemã¨å€¤ã‚’è¿½åŠ ã—ã¦ãŠã
+    // Item‚ª‚È‚¢ê‡‚ÍƒGƒ‰[‚Æ‚È‚é‚½‚ßV‚½‚ÉItem‚Æ’l‚ğ’Ç‰Á‚µ‚Ä‚¨‚­
     FJObj.Objects[Section].Add(Item, v);
     Result := Default;
   end;
@@ -209,15 +217,15 @@ procedure TJSONIni.WriteBool(const Section, Item: string; Value: boolean);
 var
   v: string;
 begin
-  // True/Falseã‚’æ–‡å­—åˆ—ã§æ‰±ã†
+  // True/False‚ğ•¶š—ñ‚Åˆµ‚¤
   if Value then v := 'TRUE' else v := 'FALSE';
-  // SectonãŒãªã‘ã‚Œã°Sectionåã®ãƒãƒ¼ãƒ‰ã‚’è¿½åŠ ã™ã‚‹
+  // Secton‚ª‚È‚¯‚ê‚ÎSection–¼‚Ìƒm[ƒh‚ğ’Ç‰Á‚·‚é
   if FJObj.Find(Section) = nil then
     FJObj.Add(Section, TJSONObject.Create);
-  // ItemãŒãªã‘ã‚Œã°Sectionã«è¿½åŠ ã™ã‚‹
+  // Item‚ª‚È‚¯‚ê‚ÎSection‚É’Ç‰Á‚·‚é
   if FJObj.Objects[Section].Find(Item) = nil then
     FJObj.Objects[Section].Add(Item, v)
-  // ã™ã§ã«å­˜åœ¨ã—ã¦ã„ã‚‹å ´åˆã¯å€¤ã‚’æ›¸ãæ›ãˆã‚‹
+  // ‚·‚Å‚É‘¶İ‚µ‚Ä‚¢‚éê‡‚Í’l‚ğ‘‚«Š·‚¦‚é
   else
     FJObj.Objects[Section].Strings[Item] := v;
 end;
@@ -288,6 +296,52 @@ begin
     FJObj.Objects[Section].Floats[Item] := Value;
 end;
 
+procedure TJSONIni.ReadJSONPair(const section: string; var DataPair: TJDataPairs);
+var
+  i, n: integer;
+  item, value: string;
+begin
+  if FJObj.Find(section) = nil then
+    SetLength(DataPair, 0)
+  else begin
+    n := FJObj.Objects[section].Count;
+    SetLength(DataPair, n);
+    for i := 0 to n - 1 do
+    begin
+      try
+        item  := FJObj.Objects[section].Names[i];       // item–¼‚ğæ“¾
+        value := FJObj.Objects[section].Strings[item];  // item‚Ì’l‚ğæ“¾
+      except
+        SetLength(DataPair, i);
+        Exit;
+      end;
+      DataPair[i].Item  := item;
+      DataPair[i].Value := value;
+    end;
+  end;
+end;
+
+procedure TJSONIni.WriteJSONPair(const section: string; const DataPair: TJDataPairs);
+var
+  i, n: integer;
+  item, value: string;
+begin
+  // section‚ª‚È‚¯‚ê‚Îì¬A‘¶İ‚·‚ê‚Îˆê’Uíœ‚µ‚Äì‚è’¼‚·
+  if FJObj.Find(section) = nil then
+    FJObj.Add(section, TJSONObject.Create)
+  else begin
+    FJObj.Delete(section);
+    FJObj.Add(section, TJSONObject.Create)
+  end;
+  n := Length(DataPair);
+  for i := 0 to n - 1 do
+  begin
+    item  := DataPair[i].Item;
+    value := DataPair[i].Value;
+    FJObj.Objects[section].Add(item, value);
+  end;
+end;
+
 procedure TJSONIni.ReadWinPos(const Section, Item: string; var Value: TForm);
 begin
   if FJObj.Find(Section) = nil then
@@ -354,6 +408,4 @@ begin
   WriteWinSize(Section, Item, Value);
 end;
 
-
 end.
-

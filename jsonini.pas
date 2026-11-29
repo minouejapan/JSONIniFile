@@ -2,6 +2,7 @@
   JSONデータをTIniFilesと同様に気軽に扱うための非ビジュアルコンポーネント
   Lazarus 3.6/FPC3.2.2以降
 
+  1.20 2026/11/29 Iniフォルダー初期化の不具合を修正した
   1.10 2026/11/28 ユーザーアカウント名に日本語が含まれていると設定フォルダの
                   取得に失敗する不具合を修正した
   1.00 2025/07/13 初版
@@ -56,7 +57,7 @@ type
     procedure ReadWin(const Section, Item: string; var Value: TForm);
     procedure WriteWin(const Section, Item: string; Value: TForm);
   published
-    property IniFolder: string read FIniFolder;
+    property IniFolder: string read FIniFolder write SetIniFolder;
     property FileName: string read FFileName write SetFileName;
   end;
 
@@ -110,13 +111,17 @@ begin
     fnm := ChangeFileExt(ExtractFileName(Application.ExeName), '.json');
     attr := GetFileAttributes(PChar(fld));
     if (attr and 1) = 1 then  // フォルダがReadOnlyであればAPPDATAフォルダを取得する
+    begin
       fld := GetSpecialFolder(CSIDL_APPDATA);
-    if fld[UTF8Length(fld)] <> '\' then
-      fld := fld + '\';
-    fpath := fld + ChangeFileExt(ExtractFileName(Application.ExeName), '');
-    if not DirectoryExists(fpath) then
-      ForceDirectories(fpath);
-    fpath := fpath + '\' + fnm;
+      if fld[UTF8Length(fld)] <> '\' then
+        fld := fld + '\';
+      fpath := fld + ChangeFileExt(ExtractFileName(Application.ExeName), '');
+      if not DirectoryExists(fpath) then
+        ForceDirectories(fpath);
+		end else
+      fpath := fld;
+    FIniFolder := fpath;
+		fpath := fpath + '\' + fnm;
   // JSONファイルを指定してCreateした
   end else
     fpath := FFileName;
